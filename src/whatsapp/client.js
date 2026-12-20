@@ -4,8 +4,12 @@ const path = require('node:path');
 
 function createWhatsAppClient(settings, logger) {
   const puppeteer = {
-    headless: true,
-    args: ['--disable-background-timer-throttling'],
+    headless: false,
+    args: [
+      '--disable-background-timer-throttling',
+      '--disable-dev-shm-usage',
+      '--no-sandbox',
+    ],
   };
   if (settings.browserExecutablePath) {
     puppeteer.executablePath = settings.browserExecutablePath;
@@ -14,6 +18,7 @@ function createWhatsAppClient(settings, logger) {
   const client = new Client({
     authStrategy: new LocalAuth({ clientId: 'eod-monitor' }),
     puppeteer,
+    authTimeoutMs: 120000,
   });
 
   let reconnectTimer = null;
