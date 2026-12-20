@@ -42,6 +42,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-windows.ps1
 The script uses `winget` for Node.js 24, Python, Tesseract, and Chrome. It
 recognizes Tesseract installed in its standard Program Files location or
 registered Windows install location, even when it is missing from `PATH`.
+Windows dependency installation uses the bundled SQLite binary instead of
+compiling it, so Visual Studio C++ Build Tools are not required.
 
 ### macOS
 

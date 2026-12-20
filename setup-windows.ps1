@@ -119,7 +119,7 @@ if (-not (Test-Path '.venv\Scripts\python.exe')) {
   }
 }
 
-& npm.cmd ci
+& npm.cmd ci --ignore-scripts
 if ($LASTEXITCODE -ne 0) {
   throw "npm dependency installation failed (exit code $LASTEXITCODE)."
 }

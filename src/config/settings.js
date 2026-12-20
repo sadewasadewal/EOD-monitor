@@ -6,6 +6,8 @@ dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env') });
 
 const isWindows = process.platform === 'win32';
 const projectRoot = path.resolve(__dirname, '..', '..');
+const windowsChromePath =
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const virtualEnvPython = path.join(
   projectRoot,
   '.venv',
@@ -58,7 +60,11 @@ const settings = {
     (hasVirtualEnv ? virtualEnvPython : isWindows ? 'py' : 'python3'),
   pythonArgs:
     isWindows && !process.env.PYTHON_EXECUTABLE && !hasVirtualEnv ? ['-3'] : [],
-  browserExecutablePath: process.env.BROWSER_EXECUTABLE_PATH || undefined,
+  browserExecutablePath:
+    process.env.BROWSER_EXECUTABLE_PATH ||
+    (isWindows && fs.existsSync(windowsChromePath)
+      ? windowsChromePath
+      : undefined),
   screenshotRetentionDays: readPositiveInteger(
     'SCREENSHOT_RETENTION_DAYS',
     30,
