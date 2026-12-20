@@ -30,8 +30,10 @@ relying on production monitoring.
 
 Setup scripts install the project dependencies and create a local Python
 virtual environment. They also create `.env` from `.env.example` if needed.
-The generated configuration has production enabled; add the exact group title
-to `WHATSAPP_GROUP_NAME` before starting. Setup scripts do not overwrite an
+The downloadable `EOD_Monitor.zip` also includes a starter `.env`, copied from
+`.env.example`, with no group name or session credentials. The generated
+configuration has production enabled; add the exact group title to
+`WHATSAPP_GROUP_NAME` before starting. Setup scripts do not overwrite an
 existing `.env`.
 
 ### Windows 11
