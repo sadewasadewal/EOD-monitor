@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.wwebjs_auth/
+.wwebjs_cache/
+logs/*
+!logs/.gitkeep
+screenshots/*
+!screenshots/.gitkeep
+data/
+__pycache__/
+*.pyc
+.venv/
+venv/
