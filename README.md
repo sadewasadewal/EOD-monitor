@@ -105,6 +105,10 @@ You can also run `npm.cmd start` on Windows or `npm start` on macOS. With the
 generated `.env`, the app requires a group name before it can connect to
 WhatsApp. Use the simulation commands above to verify alert behavior without
 connecting.
+When the monitor receives a message from the configured group, it logs the
+message type and whether its observation or timeout detector matched; message
+text is not included in this receipt log. Recognized alerts and screenshot
+processing outcomes have their own log entries.
 
 ## Run with Docker
 

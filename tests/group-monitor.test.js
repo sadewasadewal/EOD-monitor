@@ -109,6 +109,38 @@ test('only processes alerts from the configured group and deduplicates messages'
   }
 });
 
+test('logs configured-group message receipt and detector results without its content', async () => {
+  const harness = createHarness();
+  const body = 'Routine private message content';
+
+  try {
+    harness.client.emit('message', createMessage({ body }));
+    await nextTurn();
+
+    const received = harness.logged.find(
+      ([level, text]) =>
+        level === 'info' &&
+        text === 'WhatsApp message received from configured group',
+    );
+    assert.deepEqual(received, [
+      'info',
+      'WhatsApp message received from configured group',
+      {
+        group: 'Example EOD Group',
+        messageId: 'message-1',
+        type: 'chat',
+        hasMedia: false,
+        observationAlert: false,
+        timeoutAlert: false,
+      },
+    ]);
+    assert.equal(JSON.stringify(received).includes(body), false);
+  } finally {
+    harness.close();
+    await fs.rm(harness.screenshotDirectory, { recursive: true, force: true });
+  }
+});
+
 test('hourly CEFT report with core timeout 10 alarms once if later count is higher', async () => {
   const harness = createHarness({
     settings: { enableTestAlarms: true },

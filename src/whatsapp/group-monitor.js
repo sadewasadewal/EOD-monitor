@@ -187,6 +187,16 @@ function createGroupMonitor({
     };
     const body = typeof message.body === 'string' ? message.body : '';
     const observationAlert = detectObservationAlert(body);
+    const timeout = detectTimeoutAlert(body);
+
+    logger.info('WhatsApp message received from configured group', {
+      group: chat.name,
+      messageId,
+      type: message.type,
+      hasMedia: Boolean(message.hasMedia),
+      observationAlert,
+      timeoutAlert: timeout !== null,
+    });
 
     if (observationAlert) {
       const event = {
@@ -207,7 +217,6 @@ function createGroupMonitor({
       });
     }
 
-    const timeout = detectTimeoutAlert(body);
     if (timeout) {
       const event = {
         ...baseEvent,
