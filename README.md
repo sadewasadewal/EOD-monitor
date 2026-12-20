@@ -108,7 +108,8 @@ connecting.
 When the monitor receives a message from the configured group, it logs the
 message type and whether its observation or timeout detector matched; message
 text is not included in this receipt log. Recognized alerts and screenshot
-processing outcomes have their own log entries.
+processing outcomes have their own log entries. Image posts are evaluated by
+screenshot OCR; caption text does not independently trigger text alerts.
 
 ## Run with Docker
 

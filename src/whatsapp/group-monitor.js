@@ -186,8 +186,10 @@ function createGroupMonitor({
       messageId,
     };
     const body = typeof message.body === 'string' ? message.body : '';
-    const observationAlert = detectObservationAlert(body);
-    const timeout = detectTimeoutAlert(body);
+    const isImageMessage = message.hasMedia && message.type === 'image';
+    const observationAlert =
+      !isImageMessage && detectObservationAlert(body);
+    const timeout = isImageMessage ? null : detectTimeoutAlert(body);
 
     logger.info('WhatsApp message received from configured group', {
       group: chat.name,
@@ -241,7 +243,7 @@ function createGroupMonitor({
       });
     }
 
-    if (!message.hasMedia || message.type !== 'image') {
+    if (!isImageMessage) {
       return;
     }
 

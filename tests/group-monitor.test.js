@@ -260,6 +260,42 @@ test('approved zero-error production result reacts only with thumbs-up', async (
   }
 });
 
+test('zero-error screenshot does not alarm on alert text in its caption', async () => {
+  const harness = createHarness({
+    settings: { testMode: false, groupId: 'Example EOD Group@g.us' },
+  });
+  const reactions = [];
+  const message = createMessage({
+    body: 'Observation Alert - Timeout Count: 46',
+    hasMedia: true,
+  });
+  message.react = async (emoji) => reactions.push(emoji);
+
+  try {
+    harness.client.emit('message', message);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    assert.deepEqual(reactions, ['👍']);
+    assert.equal(harness.alarms.length, 0);
+    assert.equal(
+      harness.logged.some(
+        ([, text]) =>
+          text === 'Observation alert received' ||
+          text === '🔴 Timeout notification received',
+      ),
+      false,
+    );
+    assert.ok(
+      harness.logged.some(
+        ([, text]) => text === 'Screenshot has zero detected errors',
+      ),
+    );
+  } finally {
+    harness.close();
+    await fs.rm(harness.screenshotDirectory, { recursive: true, force: true });
+  }
+});
+
 test('nonzero screenshot error alarms and retains the screenshot locally', async () => {
   const harness = createHarness({
     settings: { enableTestAlarms: true },
