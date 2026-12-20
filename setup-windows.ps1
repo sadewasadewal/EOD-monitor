@@ -4,7 +4,48 @@ Set-Location -LiteralPath $PSScriptRoot
 function Refresh-Path {
   $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
   $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-  $env:Path = "$machinePath;$userPath;C:\Program Files\nodejs;C:\Program Files\Tesseract-OCR"
+  $env:Path = (@(
+      $machinePath
+      $userPath
+      $env:Path
+      'C:\Program Files\nodejs'
+      'C:\Program Files\Tesseract-OCR'
+    ) | Where-Object { $_ } | Select-Object -Unique) -join ';'
+}
+
+function Find-Tesseract {
+  $command = Get-Command tesseract.exe -ErrorAction SilentlyContinue
+  if ($command) {
+    return $command.Source
+  }
+
+  $candidates = @(
+    (Join-Path $env:ProgramFiles 'Tesseract-OCR\tesseract.exe')
+    (Join-Path ${env:ProgramFiles(x86)} 'Tesseract-OCR\tesseract.exe')
+  )
+  foreach ($candidate in $candidates) {
+    if ($candidate -and (Test-Path -LiteralPath $candidate -PathType Leaf)) {
+      return $candidate
+    }
+  }
+
+  $uninstallKeys = @(
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
+    'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+  )
+  $installLocations = Get-ItemProperty -Path $uninstallKeys -ErrorAction SilentlyContinue |
+    Where-Object {
+      $_.DisplayName -like '*Tesseract*' -and $_.InstallLocation
+    } |
+    ForEach-Object { $_.InstallLocation }
+  foreach ($location in $installLocations) {
+    $candidate = Join-Path $location 'tesseract.exe'
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+      return $candidate
+    }
+  }
+
+  return $null
 }
 
 function Install-WingetPackage {
@@ -38,7 +79,7 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
 if (-not (Get-Command py -ErrorAction SilentlyContinue)) {
   Install-WingetPackage -Id 'Python.Python.3.14'
 }
-if (-not (Get-Command tesseract -ErrorAction SilentlyContinue)) {
+if (-not (Find-Tesseract)) {
   Install-WingetPackage -Id 'UB-Mannheim.TesseractOCR'
 }
 if (-not (Test-Path 'C:\Program Files\Google\Chrome\Application\chrome.exe')) {
@@ -51,9 +92,25 @@ $nodeVersion = (& node --version).Trim()
 if ($nodeVersion -notmatch '^v24\.') {
   throw "Node.js 24.x is required; found $nodeVersion. Install Node.js 24.x and rerun."
 }
-if (-not (Get-Command tesseract -ErrorAction SilentlyContinue)) {
+Refresh-Path
+$tesseractPath = Find-Tesseract
+if (-not $tesseractPath) {
   throw 'Tesseract was not found on PATH. Reopen PowerShell and rerun setup.'
 }
+$tesseractDirectory = Split-Path -Parent $tesseractPath
+$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+$userPathEntries = @($userPath -split ';' | Where-Object { $_ })
+if (-not ($userPathEntries | Where-Object {
+      $_.TrimEnd('\') -ieq $tesseractDirectory.TrimEnd('\')
+    })) {
+  $userPathEntries += $tesseractDirectory
+  [Environment]::SetEnvironmentVariable(
+    'Path',
+    ($userPathEntries -join ';'),
+    'User'
+  )
+}
+$env:Path = "$tesseractDirectory;$env:Path"
 
 if (-not (Test-Path '.venv\Scripts\python.exe')) {
   & py -3 -m venv .venv
