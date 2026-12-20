@@ -17,6 +17,7 @@ function createAlarm(
   logger,
   {
     platform = process.platform,
+    hostBridge = false,
     spawnProcess = spawn,
     setTimer = setTimeout,
     clearTimer = clearTimeout,
@@ -27,6 +28,7 @@ function createAlarm(
   let repeatTimer = null;
 
   function stop() {
+    const stoppedEventId = activeEventId;
     if (repeatTimer !== null) {
       clearTimer(repeatTimer);
       repeatTimer = null;
@@ -37,6 +39,12 @@ function createAlarm(
     activeEventId = null;
     if (activeProcess && !activeProcess.killed) {
       activeProcess.kill();
+    }
+    if (stoppedEventId && hostBridge && platform === 'linux') {
+      logger?.info?.('HOST_ALARM_BRIDGE_EVENT', {
+        action: 'stop',
+        eventId: stoppedEventId,
+      });
     }
   }
 
@@ -170,12 +178,24 @@ function createAlarm(
     if (activeEventId === eventId) {
       return false;
     }
-    if (platform !== 'win32' && platform !== 'darwin') {
+    if (
+      platform !== 'win32' &&
+      platform !== 'darwin' &&
+      !(hostBridge && platform === 'linux')
+    ) {
       throw new Error(`Alarm playback is not supported on ${platform}`);
     }
 
     stop();
     activeEventId = eventId;
+    if (hostBridge && platform === 'linux') {
+      logger?.info?.('HOST_ALARM_BRIDGE_EVENT', {
+        action: 'play',
+        eventId,
+        pattern,
+      });
+      return true;
+    }
     if (platform === 'win32') {
       playWindows(pattern, eventId);
     } else {

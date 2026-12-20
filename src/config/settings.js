@@ -52,6 +52,8 @@ const settings = {
     false,
   ),
   enableTestAlarms: readBoolean('ENABLE_TEST_ALARMS', false),
+  hostAlarmBridge: readBoolean('HOST_ALARM_BRIDGE', false),
+  browserHeadless: readBoolean('BROWSER_HEADLESS', false),
   logoutOnShutdown: readBoolean('LOGOUT_ON_SHUTDOWN', true),
   groupName: process.env.WHATSAPP_GROUP_NAME?.trim() || '',
   groupId: '',

@@ -29,7 +29,9 @@ async function removeExpiredScreenshots() {
 }
 
 function runSimulation(args) {
-  const alarm = createAlarm(logger);
+  const alarm = createAlarm(logger, {
+    hostBridge: settings.hostAlarmBridge,
+  });
   const [kind, ...values] = args;
   let result;
 
@@ -78,7 +80,9 @@ async function startProductionMonitor() {
   await removeExpiredScreenshots();
 
   const database = openDatabase(settings.databasePath);
-  const alarm = createAlarm(logger);
+  const alarm = createAlarm(logger, {
+    hostBridge: settings.hostAlarmBridge,
+  });
   const { createWhatsAppClient } = require('./whatsapp/client');
   const { createGroupMonitor } = require('./whatsapp/group-monitor');
   const whatsapp = createWhatsAppClient(settings, logger);

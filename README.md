@@ -102,6 +102,33 @@ You can also run `npm.cmd start` on Windows or `npm start` on macOS. With the
 default `.env`, the app stays offline in test mode. Use the simulation commands
 above to verify alert behavior.
 
+## Run with Docker
+
+Docker Desktop is required on Windows or macOS. This option runs Node.js,
+Chromium, Tesseract, and SQLite inside a Linux container; it does not require
+Node.js or Visual Studio Build Tools on the host. A small host-side Python
+runner forwards terminal input and plays alarms using the host's native sound,
+so Python 3 is required on the host as well.
+
+Create `.env` from `.env.example` if needed and configure it as described
+under Production setup. To keep WhatsApp authentication between container
+runs, set `LOGOUT_ON_SHUTDOWN=false`. The session, database, logs, and review
+screenshots are stored in local project folders.
+
+Run from the project folder:
+
+```powershell
+py -3 .\scripts\docker_monitor.py
+```
+
+```sh
+python3 ./scripts/docker_monitor.py
+```
+
+The runner builds the image and starts the monitor. Chromium runs in a virtual
+display inside the container; the WhatsApp QR code is printed in the terminal
+for scanning. Type `ok` there to silence an alarm. Press Ctrl+C to stop.
+
 ## Production setup (requires dependency review)
 
 The current dependency audit reports **17 transitive advisories (12 high,

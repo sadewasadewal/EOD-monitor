@@ -16,3 +16,16 @@ test('Python OCR extractor tests pass', () => {
   }
   assert.equal(result.status, 0);
 });
+
+test('Docker host alarm bridge tests pass', () => {
+  const result = spawnSync(
+    settings.pythonExecutable,
+    [...settings.pythonArgs, path.join(__dirname, 'test_docker_monitor.py')],
+    { stdio: 'inherit' },
+  );
+
+  if (result.error) {
+    throw result.error;
+  }
+  assert.equal(result.status, 0);
+});

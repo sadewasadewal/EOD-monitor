@@ -1,0 +1,23 @@
+services:
+  monitor:
+    build: .
+    init: true
+    stdin_open: true
+    environment:
+      TEST_MODE: ${TEST_MODE:-true}
+      ENABLE_PRODUCTION_MONITORING: ${ENABLE_PRODUCTION_MONITORING:-false}
+      ENABLE_TEST_ALARMS: ${ENABLE_TEST_ALARMS:-false}
+      LOGOUT_ON_SHUTDOWN: ${LOGOUT_ON_SHUTDOWN:-true}
+      WHATSAPP_GROUP_NAME: ${WHATSAPP_GROUP_NAME:-}
+      SCREENSHOT_RETENTION_DAYS: ${SCREENSHOT_RETENTION_DAYS:-30}
+      BROWSER_HEADLESS: "false"
+      BROWSER_EXECUTABLE_PATH: /usr/bin/chromium
+      HOST_ALARM_BRIDGE: "true"
+      PYTHON_EXECUTABLE: /opt/ocr-venv/bin/python
+      TESSERACT_CMD: /usr/bin/tesseract
+    volumes:
+      - ./.wwebjs_auth:/app/.wwebjs_auth
+      - ./.wwebjs_cache:/app/.wwebjs_cache
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./screenshots:/app/screenshots

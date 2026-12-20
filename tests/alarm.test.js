@@ -106,3 +106,29 @@ test('alarm playback reports unsupported platforms', () => {
 
   assert.throws(() => alarm.play('error', 'event-3'), /not supported on linux/);
 });
+
+test('Linux host bridge emits alarm start and stop events', () => {
+  const events = [];
+  const alarm = createAlarm(
+    {
+      info: (message, details) => events.push({ message, ...details }),
+    },
+    { platform: 'linux', hostBridge: true },
+  );
+
+  assert.equal(alarm.play('review', 'event-4'), true);
+  alarm.stop();
+  assert.deepEqual(events, [
+    {
+      message: 'HOST_ALARM_BRIDGE_EVENT',
+      action: 'play',
+      eventId: 'event-4',
+      pattern: 'review',
+    },
+    {
+      message: 'HOST_ALARM_BRIDGE_EVENT',
+      action: 'stop',
+      eventId: 'event-4',
+    },
+  ]);
+});

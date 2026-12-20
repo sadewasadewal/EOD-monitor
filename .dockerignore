@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+.wwebjs_auth
+.wwebjs_cache
+.venv
+venv
+node_modules
+data
+logs/*
+!logs/.gitkeep
+screenshots/*
+!screenshots/.gitkeep
+EOD_Monitor.zip

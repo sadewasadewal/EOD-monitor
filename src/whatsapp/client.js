@@ -4,7 +4,7 @@ const path = require('node:path');
 
 function createWhatsAppClient(settings, logger) {
   const puppeteer = {
-    headless: false,
+    headless: settings.browserHeadless,
     args: [
       '--disable-background-timer-throttling',
       '--disable-dev-shm-usage',
