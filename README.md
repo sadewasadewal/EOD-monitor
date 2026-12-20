@@ -177,7 +177,8 @@ shutdown.
 - Other timeout counts below 10 do not alarm; counts of 10 or more do.
 - Screenshots are downloaded for local OCR. EOD ID, Main/Sub EOD State, and
   total, successful, and error process counts are extracted with confidence
-  values.
+  values. A zoomed summary-area pass helps recover small Windows-rendered
+  counts; ambiguous readings still remain unknown.
 - A missing, invalid, or low-confidence error count is **unknown**, never zero:
   it triggers the error alarm and retains the screenshot locally for review.
 - Nonzero error counts alarm and retain the screenshot. Confident zero counts

@@ -15,6 +15,10 @@ from PIL import Image, ImageOps
 MIN_CONFIDENCE = 50
 MAX_VALUE_DISTANCE = 150
 OCR_CROP_WINDOWS = ((0.06, 0.28), (0.14, 0.36))
+ERROR_COUNT_CROP = (0.0, 0.1, 0.55, 0.36)
+ERROR_COUNT_SCALE = 5
+ERROR_COUNT_X_RANGE = (0.1, 0.2)
+ERROR_COUNT_Y_RANGE = (0.16, 0.31)
 FIELD_ALIASES = {
     "eodId": ("current eod id", "eod id"),
     "mainEodState": ("main eod state",),
@@ -207,6 +211,60 @@ def preprocess_image(image, top_fraction, bottom_fraction):
     )
 
 
+def preprocess_error_count_image(image):
+    width, height = image.size
+    left_fraction, top_fraction, right_fraction, bottom_fraction = (
+        ERROR_COUNT_CROP
+    )
+    crop = image.crop(
+        (
+            round(width * left_fraction),
+            round(height * top_fraction),
+            round(width * right_fraction),
+            round(height * bottom_fraction),
+        )
+    )
+    crop = ImageOps.autocontrast(crop.convert("L"), cutoff=1)
+    return crop.resize(
+        (crop.width * ERROR_COUNT_SCALE, crop.height * ERROR_COUNT_SCALE),
+        Image.Resampling.LANCZOS,
+    )
+
+
+def extract_error_count_at_position(
+    tsv_text, image_size, crop_top, scale=ERROR_COUNT_SCALE
+):
+    image_width, image_height = image_size
+    candidates = []
+
+    for words in parse_tsv(tsv_text):
+        for word in words:
+            if not re.fullmatch(r"\d{1,4}", word["text"]):
+                continue
+            if word["confidence"] < MIN_CONFIDENCE:
+                continue
+
+            center_x = (
+                word["left"] + word["width"] / 2
+            ) / (scale * image_width)
+            center_y = (
+                crop_top + (word["top"] + word["height"] / 2) / scale
+            ) / image_height
+            if (
+                ERROR_COUNT_X_RANGE[0] <= center_x <= ERROR_COUNT_X_RANGE[1]
+                and ERROR_COUNT_Y_RANGE[0] <= center_y <= ERROR_COUNT_Y_RANGE[1]
+            ):
+                candidates.append(
+                    (int(word["text"]), round(word["confidence"], 1))
+                )
+
+    if len(candidates) != 1:
+        return None
+
+    value, confidence = candidates[0]
+    return {"value": value, "confidence": confidence}
+
+
 def merge_extractions(extractions):
     fields = {}
     confidences = {}
@@ -266,8 +324,6 @@ def run_ocr(image_path, tesseract_command):
                         prepared_path,
                         "stdout",
                         "tsv",
-                        "--psm",
-                        "11",
                     ],
                     check=False,
                     capture_output=True,
@@ -283,6 +339,61 @@ def run_ocr(image_path, tesseract_command):
                     )
                     raise RuntimeError(detail)
                 extractions.append(extract_fields(process.stdout))
+
+            count_crop = preprocess_error_count_image(image)
+            count_crop.save(prepared_path, format="PNG")
+            process = subprocess.run(
+                [
+                    tesseract_command,
+                    prepared_path,
+                    "stdout",
+                    "--psm",
+                    "6",
+                    "tsv",
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=120,
+            )
+            if process.returncode != 0:
+                detail = (
+                    process.stderr.strip()
+                    or "Tesseract returned a non-zero exit code"
+                )
+                raise RuntimeError(detail)
+
+            count_result = extract_fields(process.stdout)
+            error_count = count_result["errorProcessCount"]
+            error_count_confidence = count_result["confidence"][
+                "errorProcessCount"
+            ]
+            if error_count is None:
+                positioned_count = extract_error_count_at_position(
+                    process.stdout,
+                    image.size,
+                    round(image.height * ERROR_COUNT_CROP[1]),
+                )
+                if positioned_count:
+                    error_count = positioned_count["value"]
+                    error_count_confidence = positioned_count["confidence"]
+            count_extraction = {
+                "fields": {
+                    field: error_count if field == "errorProcessCount" else None
+                    for field in FIELD_ALIASES
+                },
+                "confidence": {
+                    field: (
+                        error_count_confidence
+                        if field == "errorProcessCount"
+                        else None
+                    )
+                    for field in FIELD_ALIASES
+                },
+            }
+            extractions.append(count_extraction)
 
         return merge_extractions(extractions)
     finally:

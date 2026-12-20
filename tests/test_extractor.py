@@ -8,7 +8,12 @@ sys.path.insert(
     0, os.path.join(os.path.dirname(__file__), "..", "src", "ocr")
 )
 
-from extractor import extract_fields, locate_tesseract, run_ocr
+from extractor import (
+    extract_error_count_at_position,
+    extract_fields,
+    locate_tesseract,
+    run_ocr,
+)
 
 
 def word(
@@ -131,6 +136,38 @@ class ExtractorTests(unittest.TestCase):
 
         self.assertIsNone(result["errorProcessCount"])
         self.assertLess(result["confidence"]["errorProcessCount"], 50)
+
+    def test_position_fallback_extracts_zero_and_one_from_error_count_column(self):
+        for value in ("0", "1"):
+            result = extract_error_count_at_position(
+                tsv(word(value, 896, 385, confidence=92)),
+                image_size=(1280, 640),
+                crop_top=64,
+            )
+
+            self.assertEqual(result["value"], int(value))
+            self.assertEqual(result["confidence"], 92)
+
+    def test_position_fallback_rejects_values_outside_error_count_column(self):
+        result = extract_error_count_at_position(
+            tsv(word("0", 120, 385, confidence=92)),
+            image_size=(1280, 640),
+            crop_top=64,
+        )
+
+        self.assertIsNone(result)
+
+    def test_position_fallback_rejects_ambiguous_values(self):
+        result = extract_error_count_at_position(
+            tsv(
+                word("0", 896, 385, confidence=92),
+                word("1", 900, 390, confidence=93, line=2),
+            ),
+            image_size=(1280, 640),
+            crop_top=64,
+        )
+
+        self.assertIsNone(result)
 
     @unittest.skipUnless(locate_tesseract(), "Tesseract OCR is not installed")
     def test_preprocessed_synthetic_dashboard_extracts_error_counts(self):
