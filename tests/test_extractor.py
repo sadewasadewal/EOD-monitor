@@ -134,10 +134,7 @@ class ExtractorTests(unittest.TestCase):
 
     @unittest.skipUnless(locate_tesseract(), "Tesseract OCR is not installed")
     def test_preprocessed_synthetic_dashboard_extracts_error_counts(self):
-        font_path = os.path.join(
-            os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "arial.ttf"
-        )
-        font = ImageFont.truetype(font_path, 14)
+        font = ImageFont.load_default()
 
         for expected_count in (0, 1):
             image = Image.new("RGB", (1600, 795), "white")

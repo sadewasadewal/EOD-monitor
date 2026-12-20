@@ -28,7 +28,7 @@ function classifyScreenshot({ errorProcessCount, ocrError } = {}) {
       status: 'review',
       reason: 'missing_or_invalid_error_count',
       reaction: null,
-      alarm: 'review',
+      alarm: 'error',
       saveScreenshot: true,
     };
   }

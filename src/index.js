@@ -87,12 +87,18 @@ async function startProductionMonitor() {
     output: process.stdout,
   });
   operatorConsole.on('line', (line) => {
-    if (line.trim().toLowerCase() === 'stop') {
+    const command = line.trim().toLowerCase();
+    if (command === 'ok') {
       alarm.stop();
-      logger.info('Alarm stopped manually');
+      logger.info('Alarm stopped manually', { command });
+    } else if (command === 'logout') {
+      void shutdown('logout').catch((error) => {
+        logger.error('Logout failed', { message: error.message });
+        process.exitCode = 1;
+      });
     }
   });
-  logger.info('Type "stop" and press Enter to silence the current alarm');
+  logger.info('Type "ok" and press Enter to silence the current alarm');
   const monitor = createGroupMonitor({
     client: whatsapp.client,
     settings,
@@ -112,7 +118,7 @@ async function startProductionMonitor() {
     monitor.stop();
     alarm.stop();
     try {
-      await whatsapp.stop();
+      await whatsapp.stop({ logout: settings.logoutOnShutdown });
     } finally {
       database.close();
     }
@@ -126,6 +132,12 @@ async function startProductionMonitor() {
   });
   process.once('SIGTERM', () => {
     void shutdown('SIGTERM').catch((error) => {
+      logger.error('Shutdown failed', { message: error.message });
+      process.exitCode = 1;
+    });
+  });
+  process.once('SIGHUP', () => {
+    void shutdown('SIGHUP').catch((error) => {
       logger.error('Shutdown failed', { message: error.message });
       process.exitCode = 1;
     });

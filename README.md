@@ -1,14 +1,15 @@
 # WhatsApp EOD Monitoring Agent
 
-Local-first Windows 11 monitor for one configured WhatsApp group. The monitor
-uses WhatsApp Web through the unofficial `whatsapp-web.js` library and runs OCR
-locally with Tesseract. No screenshot is uploaded to an AI or OCR service.
+Local-first Windows 11 and macOS monitor for one configured WhatsApp group.
+The monitor uses WhatsApp Web through the unofficial `whatsapp-web.js` library
+and runs OCR locally with Tesseract. No screenshot is uploaded to an AI or OCR
+service.
 
-## Current safety settings
+## Safety settings
 
-- The local `.env` has the selected group title configured, but
-  `TEST_MODE=true` and `ENABLE_PRODUCTION_MONITORING=false`.
-- No WhatsApp session has been started or authenticated by this project.
+- Defaults use `TEST_MODE=true` and
+  `ENABLE_PRODUCTION_MONITORING=false`. Local `.env` and WhatsApp session data
+  are not committed.
 - Test mode never connects to WhatsApp, reacts, or plays real alarms by default.
 - Production mode fails closed if the configured group cannot be resolved to
   exactly one group chat. The group does not need to be open in the WhatsApp UI;
@@ -24,31 +25,85 @@ audit currently reports **17 transitive advisories (12 high, 5 moderate)** that
 could not be fixed without a breaking downgrade. Do not start production
 monitoring until these advisories are reviewed and resolved.
 
-## Run offline checks
+## Install
 
-Open PowerShell:
+Setup scripts install the project dependencies and create a local Python
+virtual environment. They also create `.env` from `.env.example` if needed;
+the defaults stay in safe test mode. They do not overwrite an existing `.env`.
+
+### Windows 11
+
+Open PowerShell in the project folder and run:
 
 ```powershell
-Set-Location 'C:\Users\DELL\.copilot\chats\bc6e2573-1720-4ba4-b4ce-2723be30cc08\whatsapp-eod-monitor'
-$env:Path += ';C:\Program Files\nodejs;C:\Program Files\Tesseract-OCR'
-py -3 -m pip install -r requirements.txt
-npm.cmd test
-npm.cmd run simulate -- observation
-npm.cmd run simulate -- timeout "Timeout Count: 10"
-npm.cmd run simulate -- screenshot 0
-npm.cmd run simulate -- screenshot missing
-npm.cmd start
+powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-windows.ps1
 ```
 
-`npm start` stays offline while test mode is enabled. Simulations exercise the
-rules without WhatsApp. To deliberately hear a test sound, set
-`ENABLE_TEST_ALARMS=true` in `.env`, then run a simulation with an alarm; press
-Ctrl+C to stop that simulation. Test alarms are disabled by default.
+The script uses `winget` for Node.js 24, Python, Tesseract, and Chrome.
 
-## Production setup (currently blocked by dependency review)
+### macOS
 
-Do not enable this until the dependency advisories have been addressed. When
-you are ready, edit the ignored local `.env` (never commit it):
+Install Homebrew first if it is not installed, then run in Terminal:
+
+```sh
+bash ./setup-macos.sh
+```
+
+The script uses Homebrew for Node.js 24, Python, Tesseract, and Google Chrome.
+Both setup scripts install Node and Python packages and run the test suite.
+The app automatically uses the project's `.venv` for OCR when present.
+
+## Run offline checks
+
+In the project folder, run:
+
+```sh
+npm test
+npm run simulate -- observation
+npm run simulate -- timeout "Timeout Count: 10"
+npm run simulate -- screenshot 0
+npm run simulate -- screenshot missing
+```
+
+On Windows, use `npm.cmd` instead of `npm` in these commands. Simulations
+exercise the rules without connecting to WhatsApp. To hear a test alarm, enable
+it for that command:
+
+```powershell
+$env:ENABLE_TEST_ALARMS = 'true'
+npm.cmd run simulate -- screenshot missing
+```
+
+```sh
+ENABLE_TEST_ALARMS=true npm run simulate -- screenshot missing
+```
+
+The simulation plays the platform's error sound until you press Ctrl+C. Test
+alarms are disabled by default. Windows uses system sounds through PowerShell;
+macOS uses `afplay` and its built-in system sounds.
+
+## Run
+
+Start from PowerShell or Terminal:
+
+```powershell
+.\start-windows.cmd
+```
+
+```sh
+./start-macos.command
+```
+
+You can also run `npm.cmd start` on Windows or `npm start` on macOS. With the
+default `.env`, the app stays offline in test mode. Use the simulation commands
+above to verify alert behavior.
+
+## Production setup (requires dependency review)
+
+The current dependency audit reports **17 transitive advisories (12 high,
+5 moderate)**. Do not enable production monitoring until these advisories are
+reviewed and resolved. After that review, edit the ignored local `.env` (never
+commit it):
 
 ```dotenv
 TEST_MODE=false
@@ -56,26 +111,32 @@ ENABLE_PRODUCTION_MONITORING=true
 WHATSAPP_GROUP_NAME=YOUR_EXACT_GROUP_TITLE
 ```
 
-Then start `npm.cmd start` from the project directory. The first run displays a
+Set `WHATSAPP_GROUP_NAME` to the exact group title. Then start the app with
+`./start-macos.command` or `.\start-windows.cmd`. The first run displays a
 WhatsApp QR code in the terminal; scan it from your own account's **Linked
-Devices** screen. The client stores its local session in `.wwebjs_auth/` and
-uses the local Chrome path configured in `.env`. No group needs to be manually
-opened. It monitors only the exact configured group title and refuses to
-monitor if zero or multiple group chats have that title.
+Devices** screen. The client stores its local session in
+`.wwebjs_auth/` and uses the configured Chrome path if needed. No group needs to
+be manually opened. It monitors only the exact configured group title and
+refuses to monitor if zero or multiple group chats have that title.
 
-To stop an active alarm while production is running, type `stop` and press
-Enter. Press Ctrl+C to stop the monitor. Do not share the QR code or the
-`.wwebjs_auth/` session directory.
+To silence an active alarm while production is running, type `ok` (any
+capitalization) and press Enter. Press Ctrl+C or close the terminal to stop
+the monitor and log out the WhatsApp account. The app also removes
+`.wwebjs_auth/` and `.wwebjs_cache/` on shutdown, so the next monitor run
+requires a fresh QR scan. You can type `logout` and press Enter to stop and log
+out immediately.
 
 ## Detection and storage behavior
 
-- Observation messages trigger an alarm and a local event record.
-- Timeout counts below 10 do not alarm; counts of 10 or more do.
+- Observation Alert messages trigger an alarm and a local event record.
+- Hourly CEFT reports alarm when either `Core Timeout` count is 10 or more;
+  reports where both counts are below 10 do not alarm.
+- Other timeout counts below 10 do not alarm; counts of 10 or more do.
 - Screenshots are downloaded for local OCR. EOD ID, Main/Sub EOD State, and
   total, successful, and error process counts are extracted with confidence
   values.
 - A missing, invalid, or low-confidence error count is **unknown**, never zero:
-  it triggers a review alarm and retains the screenshot locally.
+  it triggers the error alarm and retains the screenshot locally for review.
 - Nonzero error counts alarm and retain the screenshot. Confident zero counts
   do not alarm and the temporary local image is removed after processing.
 - SQLite event history prevents duplicate processing. Local review screenshots
@@ -96,5 +157,5 @@ Enter. Press Ctrl+C to stop the monitor. Do not share the QR code or the
 - `src/detection/`: observation, timeout, and screenshot outcome rules.
 - `src/ocr/extractor.py` and `src/ocr/processor.js`: local Tesseract extraction.
 - `src/database/database.js`: SQLite event deduplication and history.
-- `src/alarms/alarm.js`: Windows alarm playback and stop control.
+- `src/alarms/alarm.js`: Windows/macOS alarm playback and stop control.
 - `tests/`: synthetic unit tests; no customer or banking screenshots are used.

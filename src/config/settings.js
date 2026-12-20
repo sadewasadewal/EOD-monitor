@@ -1,7 +1,18 @@
 const path = require('node:path');
+const fs = require('node:fs');
 const dotenv = require('dotenv');
 
 dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env') });
+
+const isWindows = process.platform === 'win32';
+const projectRoot = path.resolve(__dirname, '..', '..');
+const virtualEnvPython = path.join(
+  projectRoot,
+  '.venv',
+  isWindows ? 'Scripts' : 'bin',
+  isWindows ? 'python.exe' : 'python',
+);
+const hasVirtualEnv = fs.existsSync(virtualEnvPython);
 
 function readBoolean(name, defaultValue) {
   const value = process.env[name];
@@ -39,21 +50,23 @@ const settings = {
     false,
   ),
   enableTestAlarms: readBoolean('ENABLE_TEST_ALARMS', false),
+  logoutOnShutdown: readBoolean('LOGOUT_ON_SHUTDOWN', true),
   groupName: process.env.WHATSAPP_GROUP_NAME?.trim() || '',
   groupId: '',
-  pythonExecutable: process.env.PYTHON_EXECUTABLE || 'py',
-  pythonArgs: process.env.PYTHON_EXECUTABLE ? [] : ['-3'],
+  pythonExecutable:
+    process.env.PYTHON_EXECUTABLE ||
+    (hasVirtualEnv ? virtualEnvPython : isWindows ? 'py' : 'python3'),
+  pythonArgs:
+    isWindows && !process.env.PYTHON_EXECUTABLE && !hasVirtualEnv ? ['-3'] : [],
   browserExecutablePath: process.env.BROWSER_EXECUTABLE_PATH || undefined,
   screenshotRetentionDays: readPositiveInteger(
     'SCREENSHOT_RETENTION_DAYS',
     30,
   ),
-  projectRoot: path.resolve(__dirname, '..', '..'),
-  screenshotDirectory: path.resolve(__dirname, '..', '..', 'screenshots'),
+  projectRoot,
+  screenshotDirectory: path.join(projectRoot, 'screenshots'),
   databasePath: path.resolve(
-    __dirname,
-    '..',
-    '..',
+    projectRoot,
     'data',
     'events.sqlite',
   ),

@@ -1,6 +1,7 @@
 const TIMEOUT_LABEL = String.raw`time[\s-]?outs?`;
 const COUNT_SUFFIX = String.raw`(?:count|number|qty|quantity)`;
 const NUMBER = String.raw`(\d+)(?![\d.])`;
+const CORE_TIMEOUT_PATTERN = /\bcore\s+timeouts?\s*[:=#-]\s*(\d+)(?![\d.])/gi;
 
 const COUNT_PATTERNS = [
   new RegExp(
@@ -37,6 +38,22 @@ function extractTimeoutCount(message) {
 }
 
 function detectTimeoutAlert(message) {
+  if (typeof message !== 'string') {
+    throw new TypeError('message must be a string');
+  }
+
+  const coreTimeouts = Array.from(
+    message.matchAll(CORE_TIMEOUT_PATTERN),
+    (match) => Number(match[1]),
+  );
+  if (coreTimeouts.length > 0) {
+    const count = Math.max(...coreTimeouts);
+    return {
+      count,
+      shouldAlarm: count >= 10,
+    };
+  }
+
   const count = extractTimeoutCount(message);
   if (count === null) {
     return null;

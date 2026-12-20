@@ -8,9 +8,13 @@ function runExtractor(imagePath, options = {}) {
     return Promise.reject(new TypeError('imagePath must be a non-empty string'));
   }
 
+  const isWindows = process.platform === 'win32';
   const pythonExecutable =
-    options.pythonExecutable || process.env.PYTHON_EXECUTABLE || 'py';
-  const pythonArgs = options.pythonArgs || ['-3'];
+    options.pythonExecutable ||
+    process.env.PYTHON_EXECUTABLE ||
+    (isWindows ? 'py' : 'python3');
+  const pythonArgs =
+    options.pythonArgs || (isWindows ? ['-3'] : []);
   const child = spawn(
     pythonExecutable,
     [...pythonArgs, EXTRACTOR_PATH, path.resolve(imagePath)],

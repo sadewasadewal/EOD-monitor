@@ -47,6 +47,36 @@ test('timeout count parser supports alternate labels without matching durations'
   assert.equal(detectTimeoutAlert('Timeout notification: 0').shouldAlarm, false);
 });
 
+test('hourly CEFT reports alarm when either core timeout count reaches 10', () => {
+  const report = [
+    'Time Range : 04:12 PM - 05:12 PM',
+    'Inward CEFT Total : 367',
+    '--- Core Timeout : 0',
+    'Outward CEFT Total : 411',
+    '--- Core Timeout : 10',
+  ].join('\n');
+
+  assert.deepEqual(detectTimeoutAlert(report), {
+    count: 10,
+    shouldAlarm: true,
+  });
+});
+
+test('hourly CEFT reports with core timeout counts below 10 do not alarm', () => {
+  const report = [
+    'Time Range : 10:57 AM - 11:57 AM',
+    'Inward CEFT Total : 881',
+    '--- Core Timeout : 0',
+    'Outward CEFT Total : 1029',
+    '--- Core Timeout : 9',
+  ].join('\n');
+
+  assert.deepEqual(detectTimeoutAlert(report), {
+    count: 9,
+    shouldAlarm: false,
+  });
+});
+
 test('zero screenshot errors permit a thumbs-up reaction without an alarm', () => {
   assert.deepEqual(classifyScreenshot({ errorProcessCount: 0 }), {
     status: 'success',
@@ -73,13 +103,13 @@ test('multiple screenshot errors trigger an alarm and save the screenshot', () =
   assert.equal(classifyScreenshot({ errorProcessCount: 4 }).saveScreenshot, true);
 });
 
-test('missing screenshot error count requires review instead of assuming zero', () => {
+test('missing screenshot error count triggers an error alarm without assuming zero', () => {
   const result = classifyScreenshot({});
 
   assert.equal(result.status, 'review');
   assert.equal(result.reason, 'missing_or_invalid_error_count');
   assert.equal(result.reaction, null);
-  assert.equal(result.alarm, 'review');
+  assert.equal(result.alarm, 'error');
 });
 
 test('OCR failure requires review and never permits a reaction', () => {

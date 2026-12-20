@@ -16,7 +16,7 @@ function createHarness(overrides = {}) {
   const screenshotDirectory =
     overrides.screenshotDirectory || path.join(os.tmpdir(), `eod-test-${Date.now()}`);
   const settings = {
-    groupName: 'Dirty members',
+    groupName: 'Example EOD Group',
     groupId: '',
     testMode: true,
     enableTestAlarms: false,
@@ -61,7 +61,7 @@ function createHarness(overrides = {}) {
   };
 }
 
-function createMessage({ name = 'Dirty members', body = '', hasMedia = false } = {}) {
+function createMessage({ name = 'Example EOD Group', body = '', hasMedia = false } = {}) {
   return {
     fromMe: false,
     body,
@@ -109,6 +109,82 @@ test('only processes alerts from the configured group and deduplicates messages'
   }
 });
 
+test('hourly CEFT report with core timeout 10 alarms once if later count is higher', async () => {
+  const harness = createHarness({
+    settings: { enableTestAlarms: true },
+  });
+  const message = createMessage({
+    body: [
+      'Time Range : 04:12 PM - 05:12 PM',
+      'Inward CEFT Total : 367',
+      '--- Core Timeout : 0',
+      'Outward CEFT Total : 411',
+      '--- Core Timeout : 17',
+    ].join('\n'),
+  });
+
+  try {
+    harness.client.emit('message', message);
+    await nextTurn();
+    assert.equal(harness.alarms.length, 1);
+    assert.equal(harness.alarms[0][0], 'alert');
+  } finally {
+    harness.close();
+    await fs.rm(harness.screenshotDirectory, { recursive: true, force: true });
+  }
+});
+
+test('normal hourly CEFT report does not alarm', async () => {
+  const harness = createHarness({
+    settings: { enableTestAlarms: true },
+  });
+  const message = createMessage({
+    body: [
+      'Time Range : 10:57 AM - 11:57 AM',
+      'Inward CEFT Total : 881',
+      '--- Core Timeout : 0',
+      'Outward CEFT Total : 1029',
+      '--- Core Timeout : 0',
+    ].join('\n'),
+  });
+
+  try {
+    harness.client.emit('message', message);
+    await nextTurn();
+    assert.equal(harness.alarms.length, 0);
+  } finally {
+    harness.close();
+    await fs.rm(harness.screenshotDirectory, { recursive: true, force: true });
+  }
+});
+
+test('observation alert with core timeouts triggers a single alarm', async () => {
+  const harness = createHarness({
+    settings: { enableTestAlarms: true },
+  });
+  const message = createMessage({
+    body: [
+      '🚨 Observation Alert 🚨',
+      'Time Range : 04:12 PM - 04:27 PM',
+      'Inward CEFT Total : 367',
+      '--- Core Timeout : 17',
+      'Outward CEFT Total : 411',
+      '--- Core Timeout : 0',
+      'Observation Alerts 🚨',
+    ].join('\n'),
+  });
+
+  try {
+    harness.client.emit('message', message);
+    await nextTurn();
+    assert.equal(harness.alarms.length, 1);
+    assert.equal(harness.alarms[0][0], 'alert');
+  } finally {
+    harness.close();
+    await fs.rm(harness.screenshotDirectory, { recursive: true, force: true });
+  }
+});
+
 test('test mode never reacts to a zero-error screenshot', async () => {
   const harness = createHarness();
   let reactionCount = 0;
@@ -132,7 +208,7 @@ test('test mode never reacts to a zero-error screenshot', async () => {
 
 test('approved zero-error production result reacts only with thumbs-up', async () => {
   const harness = createHarness({
-    settings: { testMode: false, groupId: 'Dirty members@g.us' },
+    settings: { testMode: false, groupId: 'Example EOD Group@g.us' },
   });
   const reactions = [];
   const message = createMessage({ hasMedia: true });
@@ -177,9 +253,9 @@ test('nonzero screenshot error alarms and retains the screenshot locally', async
   }
 });
 
-test('unknown screenshot error count alarms for review and never reacts', async () => {
+test('unknown screenshot error count triggers an error alarm and never reacts', async () => {
   const harness = createHarness({
-    settings: { testMode: false, groupId: 'Dirty members@g.us' },
+    settings: { testMode: false, groupId: 'Example EOD Group@g.us' },
     ocr: async () => ({
       fields: { errorProcessCount: null },
       confidence: { errorProcessCount: null },
@@ -195,7 +271,7 @@ test('unknown screenshot error count alarms for review and never reacts', async 
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepEqual(reactions, []);
     assert.equal(harness.alarms.length, 1);
-    assert.equal(harness.alarms[0][0], 'review');
+    assert.equal(harness.alarms[0][0], 'error');
     assert.equal((await fs.readdir(harness.screenshotDirectory)).length, 1);
   } finally {
     harness.close();

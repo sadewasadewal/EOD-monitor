@@ -1,4 +1,6 @@
 const { Client, LocalAuth } = require('whatsapp-web.js');
+const fs = require('node:fs/promises');
+const path = require('node:path');
 
 function createWhatsAppClient(settings, logger) {
   const puppeteer = {
@@ -109,13 +111,33 @@ function createWhatsAppClient(settings, logger) {
     async start() {
       await initialize();
     },
-    async stop() {
+    async stop({ logout = false } = {}) {
       closing = true;
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
         reconnectTimer = null;
       }
+      if (logout) {
+        try {
+          await client.logout();
+          logger.info('WhatsApp account logged out');
+        } catch (error) {
+          logger.warn('Could not log out WhatsApp account remotely', {
+            message: error.message,
+          });
+        }
+      }
       await client.destroy();
+
+      if (logout) {
+        for (const directoryName of ['.wwebjs_auth', '.wwebjs_cache']) {
+          await fs.rm(path.join(settings.projectRoot, directoryName), {
+            recursive: true,
+            force: true,
+          });
+        }
+        logger.info('Local WhatsApp session files removed');
+      }
     },
   };
 }

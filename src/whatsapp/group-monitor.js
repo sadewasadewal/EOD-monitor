@@ -186,8 +186,9 @@ function createGroupMonitor({
       messageId,
     };
     const body = typeof message.body === 'string' ? message.body : '';
+    const observationAlert = detectObservationAlert(body);
 
-    if (detectObservationAlert(body)) {
+    if (observationAlert) {
       const event = {
         ...baseEvent,
         eventId: `${chat.id?._serialized || chat.name}:${messageId}:observation`,
@@ -214,10 +215,14 @@ function createGroupMonitor({
         eventType: 'timeout',
       };
       await processOnce(event, async () => {
-        if (timeout.shouldAlarm && isAlarmEnabled(settings)) {
+        if (
+          timeout.shouldAlarm &&
+          !observationAlert &&
+          isAlarmEnabled(settings)
+        ) {
           alarm.play('alert', event.eventId);
         }
-        logger.info('Timeout notification received', {
+        logger.info('🔴 Timeout notification received', {
           group: chat.name,
           messageId,
           count: timeout.count,

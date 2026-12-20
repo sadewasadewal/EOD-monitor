@@ -2,13 +2,13 @@
   "name": "whatsapp-eod-monitor",
   "version": "0.1.0",
   "private": true,
-  "description": "Local-first EOD alert monitoring scaffold for Windows",
+  "description": "Local-first EOD alert monitoring scaffold for Windows and macOS",
   "engines": {
     "node": ">=24 <25"
   },
   "scripts": {
     "start": "node src/index.js",
-    "test": "node --test && py -3 tests\\test_extractor.py",
+    "test": "node --test",
     "simulate": "node src/index.js --simulate"
   },
   "dependencies": {
