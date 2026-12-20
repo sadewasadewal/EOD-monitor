@@ -130,7 +130,7 @@ if ($LASTEXITCODE -ne 0) {
 
 if (-not (Test-Path '.env')) {
   Copy-Item '.env.example' '.env'
-  Write-Host 'Created .env with safe test-mode defaults.'
+  Write-Host 'Created .env with production enabled. Set WHATSAPP_GROUP_NAME before starting.'
 }
 
 & npm.cmd test

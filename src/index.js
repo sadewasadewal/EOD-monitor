@@ -122,7 +122,9 @@ async function startProductionMonitor() {
     monitor.stop();
     alarm.stop();
     try {
-      await whatsapp.stop({ logout: settings.logoutOnShutdown });
+      await whatsapp.stop({
+        logout: signal === 'logout' || settings.logoutOnShutdown,
+      });
     } finally {
       database.close();
     }

@@ -7,10 +7,11 @@ service.
 
 ## Safety settings
 
-- Defaults use `TEST_MODE=true` and
-  `ENABLE_PRODUCTION_MONITORING=false`. Local `.env` and WhatsApp session data
-  are not committed.
-- Test mode never connects to WhatsApp, reacts, or plays real alarms by default.
+- Production monitoring is the default, but the monitor remains unable to
+  connect until `WHATSAPP_GROUP_NAME` is set. Local `.env` and WhatsApp session
+  data are not committed.
+- Test mode, when explicitly enabled, never connects to WhatsApp, reacts, or
+  plays real alarms by default.
 - Production mode fails closed if the configured group cannot be resolved to
   exactly one group chat. The group does not need to be open in the WhatsApp UI;
   after QR authentication, the client resolves it from the synced chat list.
@@ -22,14 +23,16 @@ service.
 `whatsapp-web.js` is unofficial and may break when WhatsApp changes its web
 client. Automation may also result in account restrictions. The dependency
 audit currently reports **17 transitive advisories (12 high, 5 moderate)** that
-could not be fixed without a breaking downgrade. Do not start production
-monitoring until these advisories are reviewed and resolved.
+could not be fixed without a breaking downgrade. Review these advisories before
+relying on production monitoring.
 
 ## Install
 
 Setup scripts install the project dependencies and create a local Python
-virtual environment. They also create `.env` from `.env.example` if needed;
-the defaults stay in safe test mode. They do not overwrite an existing `.env`.
+virtual environment. They also create `.env` from `.env.example` if needed.
+The generated configuration has production enabled; add the exact group title
+to `WHATSAPP_GROUP_NAME` before starting. Setup scripts do not overwrite an
+existing `.env`.
 
 ### Windows 11
 
@@ -99,8 +102,9 @@ Start from PowerShell or Terminal:
 ```
 
 You can also run `npm.cmd start` on Windows or `npm start` on macOS. With the
-default `.env`, the app stays offline in test mode. Use the simulation commands
-above to verify alert behavior.
+generated `.env`, the app requires a group name before it can connect to
+WhatsApp. Use the simulation commands above to verify alert behavior without
+connecting.
 
 ## Run with Docker
 
@@ -110,10 +114,11 @@ Node.js or Visual Studio Build Tools on the host. A small host-side Python
 runner forwards terminal input and plays alarms using the host's native sound,
 so Python 3 is required on the host as well.
 
-Create `.env` from `.env.example` if needed and configure it as described
-under Production setup. To keep WhatsApp authentication between container
-runs, set `LOGOUT_ON_SHUTDOWN=false`. The session, database, logs, and review
-screenshots are stored in local project folders.
+Create `.env` from `.env.example` if needed and set only
+`WHATSAPP_GROUP_NAME` to the exact WhatsApp group title. Production monitoring
+is enabled by default, but startup fails closed until a group name is set.
+WhatsApp authentication, database, logs, and review screenshots are stored in
+local project folders.
 
 Run from the project folder:
 
@@ -132,17 +137,17 @@ for scanning. Type `ok` there to silence an alarm. Press Ctrl+C to stop.
 ## Production setup (requires dependency review)
 
 The current dependency audit reports **17 transitive advisories (12 high,
-5 moderate)**. Do not enable production monitoring until these advisories are
-reviewed and resolved. After that review, edit the ignored local `.env` (never
-commit it):
+5 moderate)**. Review these advisories before relying on production monitoring.
+The generated local `.env` (never commit it) is production-ready; add the exact
+group name:
 
 ```dotenv
-TEST_MODE=false
-ENABLE_PRODUCTION_MONITORING=true
 WHATSAPP_GROUP_NAME=YOUR_EXACT_GROUP_TITLE
 ```
 
-Set `WHATSAPP_GROUP_NAME` to the exact group title. Then start the app with
+Set `WHATSAPP_GROUP_NAME` to the exact group title. If you already had a local
+`.env` from an older test-mode release, also set `TEST_MODE=false` and
+`ENABLE_PRODUCTION_MONITORING=true` once. Then start the app with
 `./start-macos.command` or `.\start-windows.cmd`. The first run displays a
 WhatsApp QR code in the terminal; scan it from your own account's **Linked
 Devices** screen. The client stores its local session in
@@ -152,10 +157,10 @@ refuses to monitor if zero or multiple group chats have that title.
 
 To silence an active alarm while production is running, type `ok` (any
 capitalization) and press Enter. Press Ctrl+C or close the terminal to stop
-the monitor and log out the WhatsApp account. The app also removes
-`.wwebjs_auth/` and `.wwebjs_cache/` on shutdown, so the next monitor run
-requires a fresh QR scan. You can type `logout` and press Enter to stop and log
-out immediately.
+the monitor. With `LOGOUT_ON_SHUTDOWN=false`, the linked session is retained
+for the next run. Type `logout` and press Enter to log out and remove the local
+WhatsApp session immediately; set `LOGOUT_ON_SHUTDOWN=true` to do so on every
+shutdown.
 
 ## Detection and storage behavior
 

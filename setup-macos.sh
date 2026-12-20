@@ -35,7 +35,7 @@ python3 -m venv .venv
 
 if [[ ! -f .env ]]; then
   cp .env.example .env
-  echo "Created .env with safe test-mode defaults."
+  echo "Created .env with production enabled. Set WHATSAPP_GROUP_NAME before starting."
 fi
 
 npm test

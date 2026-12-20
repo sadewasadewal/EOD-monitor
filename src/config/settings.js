@@ -46,15 +46,15 @@ function readPositiveInteger(name, defaultValue) {
 }
 
 const settings = {
-  testMode: readBoolean('TEST_MODE', true),
+  testMode: readBoolean('TEST_MODE', false),
   enableProductionMonitoring: readBoolean(
     'ENABLE_PRODUCTION_MONITORING',
-    false,
+    true,
   ),
   enableTestAlarms: readBoolean('ENABLE_TEST_ALARMS', false),
   hostAlarmBridge: readBoolean('HOST_ALARM_BRIDGE', false),
   browserHeadless: readBoolean('BROWSER_HEADLESS', false),
-  logoutOnShutdown: readBoolean('LOGOUT_ON_SHUTDOWN', true),
+  logoutOnShutdown: readBoolean('LOGOUT_ON_SHUTDOWN', false),
   groupName: process.env.WHATSAPP_GROUP_NAME?.trim() || '',
   groupId: '',
   pythonExecutable:
