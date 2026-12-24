@@ -10,4 +10,4 @@ if ! command -v brew >/dev/null 2>&1; then
 fi
 
 export PATH="$(brew --prefix node@24)/bin:$PATH"
-exec npm start
+exec node src/index.js

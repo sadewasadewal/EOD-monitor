@@ -10,7 +10,9 @@ const logger = winston.createLogger({
     winston.format.json(),
   ),
   transports: [
-    new winston.transports.Console(),
+    ...(process.env.HOST_ALARM_BRIDGE === 'true'
+      ? [new winston.transports.Console()]
+      : []),
     new winston.transports.File({
       filename: path.join(logDirectory, 'monitor.log'),
     }),

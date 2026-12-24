@@ -2,7 +2,11 @@ const { Client, LocalAuth } = require('whatsapp-web.js');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
-function createWhatsAppClient(settings, logger) {
+function createWhatsAppClient(
+  settings,
+  logger,
+  { onQr = () => {}, onState = () => {} } = {},
+) {
   const puppeteer = {
     headless: settings.browserHeadless,
     args: [
@@ -27,26 +31,49 @@ function createWhatsAppClient(settings, logger) {
   let initializing = false;
 
   client.on('qr', (qr) => {
-    const qrcode = require('qrcode-terminal');
+    if (closing) {
+      return;
+    }
     logger.warn('WhatsApp QR authentication required; scan only from your own device');
-    qrcode.generate(qr, { small: true });
+    try {
+      onQr(qr);
+    } catch (error) {
+      onState('qr_error', { error: error.message });
+      logger.error('Could not render WhatsApp QR code', {
+        message: error.message,
+      });
+    }
   });
   client.on('authenticated', () => {
+    if (closing) {
+      return;
+    }
+    onState('authenticated');
     logger.info('WhatsApp account authenticated');
   });
   client.on('ready', async () => {
+    if (closing) {
+      return;
+    }
     reconnectDelay = 1000;
     if (reconnectTimer) {
       clearTimeout(reconnectTimer);
       reconnectTimer = null;
     }
+    onState('syncing');
     logger.info('WhatsApp client ready');
     try {
       const matches = (await client.getChats()).filter(
         (chat) => chat.isGroup && chat.name === settings.groupName,
       );
+      if (closing) {
+        return;
+      }
       if (matches.length !== 1) {
         settings.groupId = '';
+        onState('group_error', {
+          error: 'The configured WhatsApp group name is not unique.',
+        });
         logger.error('Configured WhatsApp group is not unique', {
           group: settings.groupName,
           matches: matches.length,
@@ -55,12 +82,19 @@ function createWhatsAppClient(settings, logger) {
       }
 
       settings.groupId = matches[0].id._serialized;
+      onState('connected', { groupId: settings.groupId });
       logger.info('Configured WhatsApp group selected', {
         group: settings.groupName,
         groupId: settings.groupId,
       });
     } catch (error) {
+      if (closing) {
+        return;
+      }
       settings.groupId = '';
+      onState('group_error', {
+        error: 'Could not resolve the configured WhatsApp group.',
+      });
       logger.error('Could not resolve configured WhatsApp group', {
         group: settings.groupName,
         message: error.message,
@@ -68,9 +102,17 @@ function createWhatsAppClient(settings, logger) {
     }
   });
   client.on('auth_failure', (message) => {
+    if (closing) {
+      return;
+    }
+    onState('auth_error', { error: 'WhatsApp authentication failed.' });
     logger.error('WhatsApp authentication failed', { message });
   });
   client.on('disconnected', (reason) => {
+    if (closing) {
+      return;
+    }
+    onState('disconnected', { error: String(reason) });
     logger.warn('WhatsApp disconnected', { reason });
     scheduleReconnect();
   });
@@ -80,9 +122,14 @@ function createWhatsAppClient(settings, logger) {
       return;
     }
     initializing = true;
+    onState('connecting');
     try {
       await client.initialize();
     } catch (error) {
+      if (closing) {
+        return;
+      }
+      onState('reconnecting', { error: error.message });
       logger.error('WhatsApp client initialization failed', {
         message: error.message,
       });
@@ -96,6 +143,7 @@ function createWhatsAppClient(settings, logger) {
     if (closing || reconnectTimer) {
       return;
     }
+    onState('reconnecting');
     const delay = reconnectDelay;
     reconnectDelay = Math.min(reconnectDelay * 2, 60000);
     reconnectTimer = setTimeout(async () => {

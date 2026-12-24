@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
+const path = require('node:path');
 const test = require('node:test');
 
 const { createAlarm } = require('../src/alarms/alarm');
@@ -14,12 +15,13 @@ function createFakeProcess() {
   return child;
 }
 
-test('macOS alarm plays and repeats the mapped system sound until stopped', () => {
+test('macOS alarm plays and repeats the custom MP3 until stopped', () => {
   const children = [];
   const timers = [];
   const calls = [];
+  const logged = [];
   const alarm = createAlarm(
-    {},
+    { info: (...args) => logged.push(args) },
     {
       platform: 'darwin',
       spawnProcess: (...args) => {
@@ -42,13 +44,19 @@ test('macOS alarm plays and repeats the mapped system sound until stopped', () =
   assert.deepEqual(calls[0][1], [
     '-v',
     '0.5',
-    '/System/Library/Sounds/Basso.aiff',
+    path.join(__dirname, '..', 'src', 'alarms', 'alarm.mp3'),
   ]);
 
   children[0].emit('close', 0);
   assert.equal(timers[0].delay, 350);
   timers[0].callback();
   assert.equal(calls.length, 2);
+  assert.deepEqual(logged, [
+    [
+      'macOS alarm playback started',
+      { eventId: 'event-1', pattern: 'error' },
+    ],
+  ]);
 
   alarm.stop();
   assert.equal(children[1].killed, true);
@@ -77,7 +85,27 @@ test('macOS alarm falls back to a system beep if afplay is unavailable', () => {
   assert.equal(beepChild.killed, true);
 });
 
-test('Windows alarms continue using PowerShell system sounds', () => {
+test('observation alarm plays without a playback-start log', () => {
+  const logged = [];
+  const child = createFakeProcess();
+  const alarm = createAlarm(
+    { info: (...args) => logged.push(args) },
+    {
+      platform: 'darwin',
+      spawnProcess: () => child,
+    },
+  );
+
+  assert.equal(
+    alarm.play('alert', 'event-observation', { logPlaybackStart: false }),
+    true,
+  );
+  assert.equal(logged.length, 0);
+  alarm.stop();
+  assert.equal(child.killed, true);
+});
+
+test('Windows alarms use the custom MP3 playback script', () => {
   let spawnCall;
   const child = createFakeProcess();
   const alarm = createAlarm(
@@ -93,11 +121,14 @@ test('Windows alarms continue using PowerShell system sounds', () => {
 
   assert.equal(alarm.play('error', 'event-2'), true);
   assert.equal(spawnCall[0], 'powershell.exe');
-  assert.match(
-    spawnCall[1][3],
-    /System\.Media\.SystemSounds\]::Asterisk\.Play\(\)/,
-  );
-  assert.match(spawnCall[1][3], /Start-Sleep -Milliseconds 350/);
+  assert.deepEqual(spawnCall[1].slice(0, 4), [
+    '-NoProfile',
+    '-NonInteractive',
+    '-STA',
+    '-File',
+  ]);
+  assert.match(spawnCall[1][4], /scripts[/\\]play_alarm\.ps1$/);
+  assert.match(spawnCall[1][5], /src[/\\]alarms[/\\]alarm\.mp3$/);
   alarm.stop();
 });
 

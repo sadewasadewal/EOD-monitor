@@ -1,15 +1,15 @@
 const { spawn } = require('node:child_process');
+const path = require('node:path');
 
-const WINDOWS_PATTERNS = {
-  alert: '[System.Media.SystemSounds]::Exclamation.Play()',
-  review: '[System.Media.SystemSounds]::Asterisk.Play()',
-  error: '[System.Media.SystemSounds]::Asterisk.Play()',
-};
-const MACOS_SOUNDS = {
-  alert: '/System/Library/Sounds/Sosumi.aiff',
-  review: '/System/Library/Sounds/Tink.aiff',
-  error: '/System/Library/Sounds/Basso.aiff',
-};
+const ALARM_PATTERNS = new Set(['alert', 'review', 'error']);
+const ALARM_FILE = path.join(__dirname, 'alarm.mp3');
+const WINDOWS_ALARM_SCRIPT = path.resolve(
+  __dirname,
+  '..',
+  '..',
+  'scripts',
+  'play_alarm.ps1',
+);
 const REPEAT_DELAY_MS = 350;
 const MACOS_ALARM_VOLUME = '0.5';
 
@@ -61,16 +61,17 @@ function createAlarm(
     });
   }
 
-  function playWindows(pattern, eventId) {
-    const command = [
-      'while ($true) {',
-      `${WINDOWS_PATTERNS[pattern]};`,
-      `Start-Sleep -Milliseconds ${REPEAT_DELAY_MS};`,
-      '}',
-    ].join(' ');
+  function playWindows(eventId) {
     const child = spawnProcess(
       'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-Command', command, pattern],
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-STA',
+        '-File',
+        WINDOWS_ALARM_SCRIPT,
+        ALARM_FILE,
+      ],
       { windowsHide: true, stdio: 'ignore' },
     );
     processHandle = child;
@@ -81,26 +82,40 @@ function createAlarm(
       }
 
       processHandle = null;
-      activeEventId = null;
       if (code !== null && code !== 0) {
+        activeEventId = null;
         logger?.error?.('Alarm playback process exited unexpectedly', {
           eventId,
           exitCode: code,
         });
       }
+      if (activeEventId === eventId) {
+        repeatTimer = setTimer(() => {
+          repeatTimer = null;
+          if (activeEventId === eventId) {
+            playWindows(eventId);
+          }
+        }, REPEAT_DELAY_MS);
+      }
     });
   }
 
-  function playMacOS(pattern, eventId) {
+  function playMacOS(
+    pattern,
+    eventId,
+    { isRepeat = false, logPlaybackStart = true } = {},
+  ) {
     const child = spawnProcess(
       'afplay',
-      ['-v', MACOS_ALARM_VOLUME, MACOS_SOUNDS[pattern]],
+      ['-v', MACOS_ALARM_VOLUME, ALARM_FILE],
       { stdio: 'ignore' },
     );
-    logger?.info?.('macOS alarm playback started', {
-      eventId,
-      pattern,
-    });
+    if (!isRepeat && logPlaybackStart) {
+      logger?.info?.('macOS alarm playback started', {
+        eventId,
+        pattern,
+      });
+    }
     processHandle = child;
     child.once('error', (error) => {
       if (processHandle !== child) {
@@ -132,7 +147,7 @@ function createAlarm(
         repeatTimer = setTimer(() => {
           repeatTimer = null;
           if (activeEventId === eventId) {
-            playMacOS(pattern, eventId);
+            playMacOS(pattern, eventId, { isRepeat: true, logPlaybackStart });
           }
         }, REPEAT_DELAY_MS);
       }
@@ -171,8 +186,8 @@ function createAlarm(
     });
   }
 
-  function play(pattern, eventId) {
-    if (!Object.hasOwn(WINDOWS_PATTERNS, pattern)) {
+  function play(pattern, eventId, { logPlaybackStart = true } = {}) {
+    if (!ALARM_PATTERNS.has(pattern)) {
       throw new Error(`Unknown alarm pattern: ${pattern}`);
     }
     if (activeEventId === eventId) {
@@ -197,9 +212,9 @@ function createAlarm(
       return true;
     }
     if (platform === 'win32') {
-      playWindows(pattern, eventId);
+      playWindows(eventId);
     } else {
-      playMacOS(pattern, eventId);
+      playMacOS(pattern, eventId, { logPlaybackStart });
     }
     return true;
   }

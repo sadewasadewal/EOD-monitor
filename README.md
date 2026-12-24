@@ -87,13 +87,13 @@ npm.cmd run simulate -- screenshot missing
 ENABLE_TEST_ALARMS=true npm run simulate -- screenshot missing
 ```
 
-The simulation plays the platform's error sound until you press Ctrl+C. Test
-alarms are disabled by default. Windows uses system sounds through PowerShell;
-macOS uses `afplay` and its built-in system sounds.
+The simulation plays `src/alarms/alarm.mp3` until you press Ctrl+C. Test alarms
+are disabled by default. Replace that MP3 file to use a different custom tone;
+Windows and macOS repeat it until the alarm is stopped.
 
 ## Run
 
-Start from PowerShell or Terminal:
+Start the app from PowerShell or Terminal:
 
 ```powershell
 .\start-windows.cmd
@@ -103,15 +103,18 @@ Start from PowerShell or Terminal:
 ./start-macos.command
 ```
 
-You can also run `npm.cmd start` on Windows or `npm start` on macOS. With the
-generated `.env`, the app requires a group name before it can connect to
-WhatsApp. Use the simulation commands above to verify alert behavior without
-connecting.
-When the monitor receives a message from the configured group, it logs the
-message type and whether its observation or timeout detector matched; message
-text is not included in this receipt log. Recognized alerts and screenshot
-processing outcomes have their own log entries. Image posts are evaluated by
-screenshot OCR; caption text does not independently trigger text alerts.
+The app opens a local dashboard at `http://127.0.0.1:8765`; monitoring starts
+automatically when a group name is already configured. Otherwise, enter the
+exact WhatsApp group title in **Monitor settings**, save it, and select **Start
+monitoring**. The dashboard displays connection status and the QR code, lets
+you start or stop monitoring and silence an alarm, and shows recent activity.
+Settings are saved locally in `.env`. Use **Exit** in the dashboard to close
+the app. Runtime logs continue to be saved in `logs/monitor.log` and are not
+printed to the terminal.
+
+The dashboard is bound to this computer only. WhatsApp messages and screenshots
+remain local. Image posts are evaluated by screenshot OCR; caption text does
+not independently trigger text alerts.
 
 ## Run with Docker
 
@@ -137,9 +140,10 @@ py -3 .\scripts\docker_monitor.py
 python3 ./scripts/docker_monitor.py
 ```
 
-The runner builds the image and starts the monitor. Chromium runs in a virtual
-display inside the container; the WhatsApp QR code is printed in the terminal
-for scanning. Type `ok` there to silence an alarm. Press Ctrl+C to stop.
+The runner builds the image and opens the same local dashboard. Chromium runs
+in a virtual display inside the container. Use the dashboard to scan the
+WhatsApp QR code, manage monitoring, and silence alarms; logs are not streamed
+to the terminal. Press Ctrl+C or select **Exit** to stop the app.
 
 ## Production setup (requires dependency review)
 
@@ -155,19 +159,16 @@ WHATSAPP_GROUP_NAME=YOUR_EXACT_GROUP_TITLE
 Set `WHATSAPP_GROUP_NAME` to the exact group title. If you already had a local
 `.env` from an older test-mode release, also set `TEST_MODE=false` and
 `ENABLE_PRODUCTION_MONITORING=true` once. Then start the app with
-`./start-macos.command` or `.\start-windows.cmd`. The first run displays a
-WhatsApp QR code in the terminal; scan it from your own account's **Linked
-Devices** screen. The client stores its local session in
+`./start-macos.command` or `.\start-windows.cmd`. On first use, the dashboard
+shows a WhatsApp QR code; scan it from your own account's **Linked devices**
+screen. The client stores its local session in
 `.wwebjs_auth/` and uses the configured Chrome path if needed. No group needs to
 be manually opened. It monitors only the exact configured group title and
 refuses to monitor if zero or multiple group chats have that title.
 
-To silence an active alarm while production is running, type `ok` (any
-capitalization) and press Enter. Press Ctrl+C or close the terminal to stop
-the monitor. With `LOGOUT_ON_SHUTDOWN=false`, the linked session is retained
-for the next run. Type `logout` and press Enter to log out and remove the local
-WhatsApp session immediately; set `LOGOUT_ON_SHUTDOWN=true` to do so on every
-shutdown.
+Use **Silence alarm** to stop an active alarm and **Exit** to stop the app.
+With `LOGOUT_ON_SHUTDOWN=false`, the linked session is retained for the next
+run; set it to `true` to log out on shutdown.
 
 ## Detection and storage behavior
 
@@ -193,6 +194,8 @@ shutdown.
 
 - `src/index.js`: safe test-mode entry point, simulation commands, startup, and
   graceful shutdown.
+- `src/dashboard/`: local web dashboard and monitor controls.
+- `src/monitor/controller.js`: monitor lifecycle and WhatsApp connection state.
 - `src/config/settings.js`: environment configuration and production guards.
 - `src/whatsapp/client.js`: QR login, persistent local session, group resolution,
   and reconnect handling.

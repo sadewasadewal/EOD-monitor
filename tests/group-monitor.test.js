@@ -99,7 +99,7 @@ test('only processes alerts from the configured group and deduplicates messages'
     await nextTurn();
 
     const observationLogs = harness.logged.filter(
-      ([level, text]) => level === 'warn' && text === 'Observation alert received',
+      ([level, text]) => level === 'warn' && text === '🚨Observation alert received🚨',
     );
     assert.equal(observationLogs.length, 1);
     assert.equal(harness.alarms.length, 0);
@@ -190,6 +190,31 @@ test('normal hourly CEFT report does not alarm', async () => {
   }
 });
 
+test('timeout feed marks counts below 10 green and counts of 10 or more red', async () => {
+  const harness = createHarness({ settings: { enableTestAlarms: true } });
+  const belowThreshold = createMessage({ body: 'Timeout Count: 9' });
+  belowThreshold.id._serialized = 'timeout-9';
+  const atThreshold = createMessage({ body: 'Timeout Count: 10' });
+  atThreshold.id._serialized = 'timeout-10';
+
+  try {
+    harness.client.emit('message', belowThreshold);
+    harness.client.emit('message', atThreshold);
+    await nextTurn();
+
+    const notifications = harness.logged
+      .filter(([, text]) => text.endsWith('Timeout notification received'))
+      .map(([, text]) => text);
+    assert.deepEqual(notifications, [
+      '🟢 Timeout notification received',
+      '🔴 Timeout notification received',
+    ]);
+  } finally {
+    harness.close();
+    await fs.rm(harness.screenshotDirectory, { recursive: true, force: true });
+  }
+});
+
 test('observation alert with core timeouts triggers a single alarm', async () => {
   const harness = createHarness({
     settings: { enableTestAlarms: true },
@@ -211,6 +236,17 @@ test('observation alert with core timeouts triggers a single alarm', async () =>
     await nextTurn();
     assert.equal(harness.alarms.length, 1);
     assert.equal(harness.alarms[0][0], 'alert');
+    assert.deepEqual(harness.alarms[0][2], { logPlaybackStart: false });
+    const observationLog = harness.logged.find(
+      ([, text]) => text === '🚨Observation alert received🚨',
+    );
+    assert.equal(observationLog[2].alertName, 'Observation alert');
+    assert.equal(
+      harness.logged.some(([, text]) =>
+        text.endsWith('Timeout notification received'),
+      ),
+      false,
+    );
   } finally {
     harness.close();
     await fs.rm(harness.screenshotDirectory, { recursive: true, force: true });
@@ -280,14 +316,14 @@ test('zero-error screenshot does not alarm on alert text in its caption', async 
     assert.equal(
       harness.logged.some(
         ([, text]) =>
-          text === 'Observation alert received' ||
+          text === '🚨Observation alert received🚨' ||
           text === '🔴 Timeout notification received',
       ),
       false,
     );
     assert.ok(
       harness.logged.some(
-        ([, text]) => text === 'Screenshot has zero detected errors',
+        ([, text]) => text === 'Screenshot has zero detected errors👍🏻',
       ),
     );
   } finally {
@@ -312,6 +348,11 @@ test('nonzero screenshot error alarms and retains the screenshot locally', async
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(harness.alarms.length, 1);
     assert.equal(harness.alarms[0][0], 'error');
+    const alertLog = harness.logged.find(
+      ([, text]) => text === 'Screenshot requires attention🔊',
+    );
+    assert.equal(alertLog[2].alertName, 'Screenshot error alert');
+    assert.equal(alertLog[2].reason, '2 process errors detected');
     const files = await fs.readdir(harness.screenshotDirectory);
     assert.equal(files.length, 1);
     assert.match(files[0], /^eod-/);

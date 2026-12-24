@@ -4,19 +4,17 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
+import urllib.error
+import urllib.request
+import webbrowser
 from pathlib import Path
 
 
-WINDOWS_SOUNDS = {
-    "alert": "Exclamation",
-    "review": "Asterisk",
-    "error": "Asterisk",
-}
-MACOS_SOUNDS = {
-    "alert": "/System/Library/Sounds/Sosumi.aiff",
-    "review": "/System/Library/Sounds/Tink.aiff",
-    "error": "/System/Library/Sounds/Basso.aiff",
-}
+ALARM_PATTERNS = {"alert", "review", "error"}
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+ALARM_FILE = PROJECT_ROOT / "src" / "alarms" / "alarm.mp3"
+WINDOWS_ALARM_SCRIPT = PROJECT_ROOT / "scripts" / "play_alarm.ps1"
 
 
 def parse_bridge_event(line):
@@ -38,7 +36,7 @@ def parse_bridge_event(line):
     if action == "stop":
         return {"action": action}
     pattern = payload.get("pattern")
-    if action == "play" and pattern in WINDOWS_SOUNDS:
+    if action == "play" and pattern in ALARM_PATTERNS:
         return {"action": action, "pattern": pattern}
     return None
 
@@ -72,19 +70,15 @@ class HostAlarm:
             powershell = shutil.which("powershell.exe")
             if not powershell:
                 raise RuntimeError("powershell.exe was not found on PATH")
-            sound = WINDOWS_SOUNDS[pattern]
-            command = (
-                "while ($true) { "
-                f"[System.Media.SystemSounds]::{sound}.Play(); "
-                "Start-Sleep -Milliseconds 350 }"
-            )
             self.process = subprocess.Popen(
                 [
                     powershell,
                     "-NoProfile",
                     "-NonInteractive",
-                    "-Command",
-                    command,
+                    "-STA",
+                    "-File",
+                    str(WINDOWS_ALARM_SCRIPT),
+                    str(ALARM_FILE),
                 ],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
@@ -96,7 +90,7 @@ class HostAlarm:
                 raise RuntimeError("afplay was not found on PATH")
             stop_event = threading.Event()
             self.stop_event = stop_event
-            sound_path = MACOS_SOUNDS[pattern]
+            sound_path = str(ALARM_FILE)
             self.thread = threading.Thread(
                 target=self._play_macos_loop,
                 args=(sound_path, stop_event),
@@ -124,17 +118,18 @@ class HostAlarm:
                 continue
 
 
-def forward_operator_input(process):
-    if process.stdin is None:
+def forward_alarm_events(process, alarm):
+    if process.stdout is None:
         return
-    try:
-        for line in sys.stdin:
-            if process.poll() is not None:
-                break
-            process.stdin.write(line)
-            process.stdin.flush()
-    except (BrokenPipeError, OSError):
-        return
+    for line in process.stdout:
+        event = parse_bridge_event(line)
+        if event and event["action"] == "play":
+            try:
+                alarm.play(event["pattern"])
+            except (OSError, RuntimeError) as error:
+                print(f"Host alarm playback failed: {error}", file=sys.stderr)
+        elif event and event["action"] == "stop":
+            alarm.stop()
 
 
 def run():
@@ -168,25 +163,39 @@ def run():
         return 1
 
     alarm = HostAlarm()
-    input_thread = threading.Thread(
-        target=forward_operator_input,
-        args=(process,),
+    output_thread = threading.Thread(
+        target=forward_alarm_events,
+        args=(process, alarm),
         daemon=True,
     )
-    input_thread.start()
-    print('Docker monitor started. Type "ok" to silence an alarm.', flush=True)
+    output_thread.start()
+    dashboard_url = "http://127.0.0.1:8765"
     try:
-        for line in process.stdout:
-            print(line, end="", flush=True)
-            event = parse_bridge_event(line)
-            if event and event["action"] == "play":
-                try:
-                    alarm.play(event["pattern"])
-                except (OSError, RuntimeError) as error:
-                    print(f"Host alarm playback failed: {error}", file=sys.stderr)
-            elif event and event["action"] == "stop":
-                alarm.stop()
-        return process.wait()
+        deadline = time.monotonic() + 300
+        dashboard_ready = False
+        while process.poll() is None and time.monotonic() < deadline:
+            try:
+                with urllib.request.urlopen(dashboard_url, timeout=1) as response:
+                    if response.status == 200:
+                        webbrowser.open(dashboard_url)
+                        print(f"EOD Monitor dashboard: {dashboard_url}", flush=True)
+                        dashboard_ready = True
+                        break
+            except (OSError, urllib.error.URLError):
+                time.sleep(0.5)
+        if not dashboard_ready and process.poll() is None:
+            print(
+                'Dashboard did not start within 5 minutes. Check logs/monitor.log.',
+                file=sys.stderr,
+            )
+            process.terminate()
+        exit_code = process.wait()
+        if not dashboard_ready and exit_code != 0:
+            print(
+                f'Docker monitor exited with code {exit_code} before the dashboard was ready.',
+                file=sys.stderr,
+            )
+        return exit_code
     except KeyboardInterrupt:
         process.terminate()
         return 130

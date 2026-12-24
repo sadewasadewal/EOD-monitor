@@ -3,6 +3,8 @@ services:
     build: .
     init: true
     stdin_open: true
+    ports:
+      - "127.0.0.1:8765:8765"
     environment:
       TEST_MODE: ${TEST_MODE:-false}
       ENABLE_PRODUCTION_MONITORING: ${ENABLE_PRODUCTION_MONITORING:-true}
@@ -13,6 +15,8 @@ services:
       BROWSER_HEADLESS: "false"
       BROWSER_EXECUTABLE_PATH: /usr/bin/chromium
       HOST_ALARM_BRIDGE: "true"
+      DASHBOARD_HOST: 0.0.0.0
+      DASHBOARD_PORT: "8765"
       PYTHON_EXECUTABLE: /opt/ocr-venv/bin/python
       TESSERACT_CMD: /usr/bin/tesseract
     volumes:

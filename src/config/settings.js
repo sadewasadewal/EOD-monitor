@@ -71,6 +71,8 @@ const settings = {
     'SCREENSHOT_RETENTION_DAYS',
     30,
   ),
+  dashboardPort: readPositiveInteger('DASHBOARD_PORT', 8765),
+  dashboardHost: process.env.DASHBOARD_HOST || '127.0.0.1',
   projectRoot,
   screenshotDirectory: path.join(projectRoot, 'screenshots'),
   databasePath: path.resolve(

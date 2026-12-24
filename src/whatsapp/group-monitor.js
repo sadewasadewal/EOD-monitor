@@ -50,6 +50,7 @@ function createGroupMonitor({
       alarm.play(result.alarm, `ocr:${messageId}`);
     }
     logger.error('Screenshot could not be analyzed; manual review is required', {
+      alertName: 'Screenshot OCR error',
       group: chat.name,
       messageId,
       message: error.message,
@@ -121,9 +122,19 @@ function createGroupMonitor({
         if (isAlarmEnabled(settings)) {
           alarm.play(result.alarm, `screenshot:${messageId}`);
         }
-        logger.warn('Screenshot requires attention', {
+        const alertName =
+          result.status === 'error'
+            ? 'Screenshot error alert'
+            : 'Screenshot review alert';
+        const reason =
+          result.status === 'error'
+            ? `${result.errorProcessCount} process error${result.errorProcessCount === 1 ? '' : 's'} detected`
+            : 'Could not determine the screenshot error count';
+        logger.warn('Screenshot requires attention🔊', {
+          alertName,
           group: chat.name,
           messageId,
+          reason,
           result,
           fields: extraction.fields,
           confidence: extraction.confidence,
@@ -131,7 +142,7 @@ function createGroupMonitor({
       }
 
       if (result.status === 'success') {
-        logger.info('Screenshot has zero detected errors', {
+        logger.info('Screenshot has zero detected errors👍🏻', {
           group: chat.name,
           messageId,
           fields: extraction.fields,
@@ -197,7 +208,7 @@ function createGroupMonitor({
       type: message.type,
       hasMedia: Boolean(message.hasMedia),
       observationAlert,
-      timeoutAlert: timeout !== null,
+      timeoutAlert: !observationAlert && timeout !== null,
     });
 
     if (observationAlert) {
@@ -208,9 +219,10 @@ function createGroupMonitor({
       };
       await processOnce(event, async () => {
         if (isAlarmEnabled(settings)) {
-          alarm.play('alert', event.eventId);
+          alarm.play('alert', event.eventId, { logPlaybackStart: false });
         }
-        logger.warn('Observation alert received', {
+        logger.warn('🚨Observation alert received🚨', {
+          alertName: 'Observation alert',
           group: chat.name,
           messageId,
           body,
@@ -219,21 +231,19 @@ function createGroupMonitor({
       });
     }
 
-    if (timeout) {
+    if (timeout && !observationAlert) {
       const event = {
         ...baseEvent,
         eventId: `${chat.id?._serialized || chat.name}:${messageId}:timeout`,
         eventType: 'timeout',
       };
       await processOnce(event, async () => {
-        if (
-          timeout.shouldAlarm &&
-          !observationAlert &&
-          isAlarmEnabled(settings)
-        ) {
+        if (timeout.shouldAlarm && isAlarmEnabled(settings)) {
           alarm.play('alert', event.eventId);
         }
-        logger.info('🔴 Timeout notification received', {
+        const timeoutIcon = timeout.shouldAlarm ? '🔴' : '🟢';
+        logger.info(`${timeoutIcon} Timeout notification received`, {
+          alertName: 'Timeout alert',
           group: chat.name,
           messageId,
           count: timeout.count,

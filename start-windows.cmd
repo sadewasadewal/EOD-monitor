@@ -6,7 +6,7 @@ if not exist "node_modules\dotenv\package.json" (
   set "exitCode=1"
   goto :finish
 )
-call npm.cmd start
+call node src\index.js
 set "exitCode=%errorlevel%"
 if not "%exitCode%"=="0" pause
 :finish
