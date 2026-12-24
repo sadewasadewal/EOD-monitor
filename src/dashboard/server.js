@@ -4,7 +4,10 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { settings: defaultSettings } = require('../config/settings');
-const { logger: defaultLogger } = require('../logging/logger');
+const {
+  logger: defaultLogger,
+  resetLogFileTransport,
+} = require('../logging/logger');
 
 const PUBLIC_DIRECTORY = path.join(__dirname, 'public');
 const MAX_REQUEST_BYTES = 8192;
@@ -229,6 +232,7 @@ function createDashboard({
   controller,
   logger = defaultLogger,
   logFile = path.join(settings.projectRoot, 'logs', 'monitor.log'),
+  clearLogs = () => resetLogFileTransport(logger, logFile),
   host = settings.dashboardHost,
   port = settings.dashboardPort,
   platform = process.platform,
@@ -283,6 +287,15 @@ function createDashboard({
           },
           logs,
         });
+        return;
+      }
+
+      if (
+        request.method === 'POST' &&
+        requestUrl.pathname === '/api/logs/clear'
+      ) {
+        await clearLogs();
+        sendJson(response, 200, { ok: true });
         return;
       }
 

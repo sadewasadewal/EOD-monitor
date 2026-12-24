@@ -312,8 +312,12 @@ function renderLatestUpdate(logs) {
 }
 
 function renderLogs(logs) {
-  if (logs.length === 0 && seenLogs.size === 0) {
+  if (
+    logs.length === 0 &&
+    stateElements.activityList.querySelectorAll('.activity-row').length === 0
+  ) {
     stateElements.emptyActivity.hidden = false;
+    stateElements.activityCount.textContent = 'Showing recent events';
     return;
   }
 
@@ -422,6 +426,27 @@ document.querySelector('#settings-form').addEventListener('submit', async (event
 });
 
 document.querySelector('#refresh-logs').addEventListener('click', refreshState);
+document.querySelector('#clear-logs').addEventListener('click', async (event) => {
+  if (!confirm('Are you sure you want to delete all recent activity logs?')) {
+    return;
+  }
+
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await request('/api/logs/clear', { method: 'POST' });
+    seenLogs.clear();
+    stateElements.activityList.replaceChildren(stateElements.emptyActivity);
+    stateElements.emptyActivity.hidden = false;
+    stateElements.activityCount.textContent = 'Showing recent events';
+    await refreshState();
+    showToast('Recent activity logs cleared.');
+  } catch (error) {
+    showToast(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
 document.querySelector('#quit-button').addEventListener('click', async () => {
   if (!confirm('Close EOD Monitor and stop monitoring?')) return;
   try {

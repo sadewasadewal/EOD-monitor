@@ -105,6 +105,8 @@ h1 { margin-bottom: 6px; color: #172033; font-size: clamp(24px, 3vw, 29px); font
 .button-muted { color: #58667c; border-color: #e1e6ee; background: #fff; }
 .button-muted:hover:not(:disabled), .button-outline:hover:not(:disabled) { border-color: #c8d2e1; background: #f9fbfd; }
 .button-outline { color: #40516b; border-color: #dfe5ee; background: #fff; }
+.button-clear { min-height: 29px; padding: 0 9px; border-color: #f0d7d6; color: #aa4146; background: #fff; font-size: 9px; }
+.button-clear:hover:not(:disabled) { border-color: #e8b9b8; background: #fff9f9; }
 
 .latest-update { display: flex; align-items: center; gap: 13px; min-height: 72px; margin-bottom: 18px; padding: 13px 17px; border: 1px solid #e5e9f0; border-radius: 10px; background: var(--panel); box-shadow: 0 2px 7px #263b5705; }
 .latest-update-icon { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; border-radius: 9px; color: #5273bd; background: #edf2fc; font-size: 17px; }
@@ -194,6 +196,7 @@ h1 { margin-bottom: 6px; color: #172033; font-size: clamp(24px, 3vw, 29px); font
 :root[data-theme="dark"] .date-chip,
 :root[data-theme="dark"] .button-muted,
 :root[data-theme="dark"] .button-outline,
+:root[data-theme="dark"] .button-clear,
 :root[data-theme="dark"] .exit-button,
 :root[data-theme="dark"] .theme-toggle,
 :root[data-theme="dark"] #settings-form input,

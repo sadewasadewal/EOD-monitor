@@ -90,11 +90,40 @@ test('dashboard serves the UI and recent local logs', async () => {
     assert.match(markup, /EOD Monitor/);
     assert.match(markup, /id="latest-update-message"/);
     assert.match(markup, /id="theme-toggle"/);
+    assert.match(markup, /id="clear-logs"/);
 
     const response = await fetch(`${fixture.url}/api/state`);
     const state = await response.json();
     assert.equal(state.logs[0].message, 'Monitor ready');
     assert.equal(state.logs[0].details.group, 'Test group');
+  } finally {
+    await fixture.dashboard.stop();
+    await fs.rm(fixture.projectRoot, { recursive: true, force: true });
+  }
+});
+
+test('dashboard clears recent activity logs only after a local request', async () => {
+  const fixture = await createDashboardFixture();
+  const logFile = path.join(fixture.projectRoot, 'logs', 'monitor.log');
+  try {
+    const rejected = await fetch(`${fixture.url}/api/logs/clear`, {
+      method: 'POST',
+      headers: { Origin: 'http://attacker.example' },
+    });
+    assert.equal(rejected.status, 403);
+    assert.match(await fs.readFile(logFile, 'utf8'), /Monitor ready/);
+
+    const cleared = await fetch(`${fixture.url}/api/logs/clear`, {
+      method: 'POST',
+      headers: { Origin: fixture.url },
+    });
+    assert.equal(cleared.status, 200);
+    assert.deepEqual(await cleared.json(), { ok: true });
+    await assert.rejects(fs.access(logFile), { code: 'ENOENT' });
+
+    const stateResponse = await fetch(`${fixture.url}/api/state`);
+    const state = await stateResponse.json();
+    assert.deepEqual(state.logs, []);
   } finally {
     await fixture.dashboard.stop();
     await fs.rm(fixture.projectRoot, { recursive: true, force: true });
