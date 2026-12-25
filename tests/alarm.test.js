@@ -121,14 +121,16 @@ test('Windows alarms use the custom MP3 playback script', () => {
 
   assert.equal(alarm.play('error', 'event-2'), true);
   assert.equal(spawnCall[0], 'powershell.exe');
-  assert.deepEqual(spawnCall[1].slice(0, 4), [
+  assert.deepEqual(spawnCall[1].slice(0, 6), [
     '-NoProfile',
     '-NonInteractive',
+    '-ExecutionPolicy',
+    'Bypass',
     '-STA',
     '-File',
   ]);
-  assert.match(spawnCall[1][4], /scripts[/\\]play_alarm\.ps1$/);
-  assert.match(spawnCall[1][5], /src[/\\]alarms[/\\]alarm\.mp3$/);
+  assert.match(spawnCall[1][6], /scripts[/\\]play_alarm\.ps1$/);
+  assert.match(spawnCall[1][7], /src[/\\]alarms[/\\]alarm\.mp3$/);
   alarm.stop();
 });
 

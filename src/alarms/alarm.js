@@ -67,6 +67,8 @@ function createAlarm(
       [
         '-NoProfile',
         '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
         '-STA',
         '-File',
         WINDOWS_ALARM_SCRIPT,
